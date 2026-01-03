@@ -1,0 +1,186 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage{geometry}
+\geometry{left=2.5cm,right=2.5cm,top=2.0cm,bottom=2.5cm}
+\usepackage[english]{babel}
+\usepackage{amsthm}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{fancyhdr}
+\usepackage{ctex} % 使用 ctex 包以支持中文
+\usepackage{array}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{amssymb}
+\usepackage{wasysym}
+\usepackage{pifont}
+\usepackage{enumitem}
+\usepackage{tasks}
+\usepackage{multicol}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins}
+
+% 问题沟通的样式
+\tcbset{
+  questionStyle/.style={
+    colback=green!10!white,
+    colframe=red!50!black,
+    fonttitle=\bfseries,
+    title=问题沟通,
+    halign title=center,
+  }
+}
+% --- 模板开头结束 ---
+
+\begin{document}
+
+% --- 这是您提供的标题和作者信息格式 ---
+\title{
+{\heiti《强化学习》第二次作业
+\footnote{
+注意：1、不要漏题(建议完成后，把box变成打勾);~2、按照题目要求完成作业。
+}
+}
+}
+\date{}
+
+\author{
+姓名：\underline{黄翔宇}~~~~~~
+学号：\underline{2501210265}~~~~~~}
+
+\maketitle
+
+% --- 这是您提供的沟通盒子 ---
+\begin{tcolorbox}[questionStyle]
+各位同学：对于所布置的作业有疑问或是需要说明的，或是对于作业批改有任何反馈等，请在该处一一描述。
+\end{tcolorbox}
+
+\section{问题描述}
+本次作业要求在 $5 \times 5$ 的网格世界环境中，实现并比较三种求解贝尔曼最优方程的算法：值迭代、策略迭代和截断式策略迭代。
+
+\section{算法实现与分析}
+
+\subsection{值迭代算法 (Value Iteration)}
+
+\subsubsection{算法设计思想}
+值迭代是一种通过迭代贝尔曼最优算子来寻找最优值函数的动态规划方法。它从一个任意的初始值函数 $v_0$ (通常为全零) 开始，通过下式反复更新值函数直至收敛：
+\[
+v_{k+1}(s) \leftarrow \max_{a \in \mathcal{A}} \left( R(s,a) + \gamma \sum_{s' \in \mathcal{S}} P(s'|s,a)v_k(s') \right)
+\]
+在本确定性环境中，该式简化为 $v_{k+1}(s) \leftarrow \max_{a \in \mathcal{A}} \left( r(s,a,s') + \gamma v_k(s') \right)$，其中 $s'$ 和 $r$ 是在状态 $s$ 执行动作 $a$ 后的下一状态和即时奖励。当值函数收敛后，可以通过对每个状态进行一步前瞻搜索来贪心地提取最优策略。
+
+\subsubsection{伪码描述}
+\begin{algorithm}[H]
+\caption{Value Iteration}
+\begin{algorithmic}[1]
+    \Require 环境模型, 折扣因子 $\gamma$, 收敛阈值 $\theta$
+    \Ensure 最优状态值函数 $V$
+    \State 初始化 $V(s)=0$ for all $s \in \mathcal{S}$
+    \Loop
+        \State $\Delta \gets 0$
+        \For{每个状态 $s \in \mathcal{S}$}
+            \State $v_{old} \gets V(s)$
+            \State $V(s) \gets \max_{a \in \mathcal{A}} \left( R(s,a) + \gamma V(s') \right)$
+            \State $\Delta \gets \max(\Delta, |v_{old} - V(s)|)$
+        \EndFor
+        \If{$\Delta < \theta$} \textbf{break} \EndIf
+    \EndLoop
+    \State \Return $V$
+\end{algorithmic}
+\end{algorithm}
+
+\subsubsection{时间复杂度分析}
+设状态数为 $N=|\mathcal{S}|$，动作为 $M=|\mathcal{A}|$，收敛所需迭代次数为 $K_{vi}$。单次迭代需要遍历所有状态，并为每个状态计算所有动作的Q值，因此单次迭代的复杂度为 $O(NM)$。总时间复杂度为 $\mathbf{O(K_{vi} \cdot NM)}$。
+
+\subsection{策略迭代算法 (Policy Iteration)}
+
+\subsubsection{算法设计思想}
+策略迭代通过交替执行“策略评估”和“策略提升”两个步骤来寻找最优策略。
+\begin{enumerate}
+    \item \textbf{策略评估}: 对当前策略 $\pi$，求解其对应的状态值函数 $v_{\pi}$，即解线性方程组 $v_{\pi} = R^{\pi} + \gamma P^{\pi} v_{\pi}$。这通常通过迭代法完成，直至 $v_{\pi}$ 收敛。
+    \item \textbf{策略提升}: 基于评估出的 $v_{\pi}$，通过贪心选择来更新策略：$\pi'(s) \leftarrow \arg\max_{a \in \mathcal{A}} \left( R(s,a) + \gamma v_{\pi}(s') \right)$。
+\end{enumerate}
+这两个步骤反复进行，直至策略不再发生变化，此时即收敛到最优策略和最优值函数。
+
+\subsubsection{伪码描述}
+\begin{algorithm}[H]
+\caption{Policy Iteration}
+\begin{algorithmic}[1]
+    \Require 环境模型, $\gamma$, $\theta$
+    \Ensure 最优策略 $\pi$ 和最优值函数 $V$
+    \State 初始化任意策略 $\pi(s)$ 和值函数 $V(s)$
+    \Loop
+        \State \textit{// 1. Policy Evaluation}
+        \Repeat
+            \State $\Delta \gets 0$; For each $s \in \mathcal{S}$: $v_{old} \gets V(s)$; $V(s) \gets R(s,\pi(s)) + \gamma V(s')$; $\Delta \gets \max(\Delta, |v_{old} - V(s)|)$
+        \Until $\Delta < \theta$
+        
+        \State \textit{// 2. Policy Improvement}
+        \State $policy\_stable \gets \text{true}$
+        \For{每个状态 $s \in \mathcal{S}$}
+            \State $old\_action \gets \pi(s)$; $\pi(s) \gets \arg\max_{a} (R(s,a) + \gamma V(s'))$; \If{$old\_action \neq \pi(s)$} $policy\_stable \gets \text{false}$ \EndIf
+        \EndFor
+        \If{$policy\_stable$} \textbf{break} \EndIf
+    \EndLoop
+    \State \Return $\pi, V$
+\end{algorithmic}
+\end{algorithm}
+
+\subsubsection{时间复杂度分析}
+设策略迭代需要 $K_{pi}$ 次外层迭代，策略评估需要 $K_{eval}$ 次扫描收敛。单次评估扫描复杂度为 $O(N)$，策略提升复杂度为 $O(NM)$。总时间复杂度为 $\mathbf{O(K_{pi} \cdot (K_{eval}N + NM))}$。
+
+\subsection{截断式策略迭代算法 (Truncated Policy Iteration)}
+
+\subsubsection{算法设计思想}
+这是策略迭代的一种变体，其核心区别在于“策略评估”步骤不完全执行至收敛，而是被“截断”，只进行固定次数（设为 $x$ 次）的扫描更新。这在每次外层迭代中节省了大量计算，并通常能以更快的总时间收敛。当 $x=1$ 时，该算法等价于值迭代。该算法的收敛判断依据与值迭代相同，即判断外层迭代前后值函数的变化。
+
+\subsubsection{伪码描述}
+伪码与策略迭代类似，仅需将策略评估的 `Repeat-Until` 循环替换为一个固定次数的 `For` 循环（从 1 到 $x$），并将算法终止条件从策略稳定变为值函数收敛。
+
+\subsubsection{时间复杂度分析}
+设需要 $K_{tpi}$ 次外层迭代。由于评估步骤固定为 $x$ 次扫描，总时间复杂度为 $\mathbf{O(K_{tpi} \cdot (xN + NM))}$。
+
+\section{实验结果与分析}
+
+\subsection{(1) 三种算法收敛速度比较}
+为了比较三种算法的收敛速度，我们选择状态 $(0,0)$ 的状态值作为观测指标，并绘制其随迭代次数变化的曲线。对于策略迭代和截断式策略迭代，一次“迭代”指一次外层循环（即一次策略提升）。实验结果如图 \ref{fig:convergence} 所示。
+
+\begin{figure}[h!]
+    \centering
+    % 请确保图片文件 convergence_speed.png 与 .tex 文件在同一目录下
+    \includegraphics[width=0.9\textwidth]{convergence_speed.png} 
+    \caption{三种算法对状态(0,0)的值函数的收敛过程比较}
+    \label{fig:convergence}
+\end{figure}
+
+\textbf{结果分析与描述：}
+从图 \ref{fig:convergence} 可以清晰地看到三种算法迥异的收敛特性：
+\begin{itemize}
+    \item \textbf{策略迭代 (橙色虚线)}：表现出最快的收敛速度，仅用 \textbf{9 次} 外层迭代即收敛。其值函数曲线呈现出独特的“阶梯状跳变”：在前几次迭代中值函数保持为0，一旦策略找到通往目标的最优路径，值函数便迅速跃升至最优值附近。这体现了其每次迭代改进幅度大的特点。
+    \item \textbf{值迭代 (蓝色实线)}：收敛所需的迭代次数最多，达到了 \textbf{67 次}。其曲线表现为平滑、缓慢地向最优值逼近。这符合值迭代每次只进行一次贝尔曼最优算子更新、改进量小但计算稳定的特性。
+    \item \textbf{截断式策略迭代 (x=4, 绿色实线)}：收敛迭代次数为 \textbf{21 次}，正好介于前两者之间。它的曲线比值迭代陡峭，但比策略迭代平缓。这直观地展示了它作为一种折中方案的有效性：通过有限次的策略评估，在单次迭代计算量和总迭代次数之间取得了良好的平衡。
+\end{itemize}
+
+\subsection{(2) 截断式策略迭代分析}
+我们通过改变截断深度 $x$ 来观察算法性能。下图 \ref{fig:truncated_error} 展示了在不同的 $x$ 值 ($1, 4, 12, 80$)下，状态值函数与最优值函数 $V^*$ 的最大误差 $\|V_k - V^*\|_{\infty}$ 随迭代次数的变化情况。$V^*$ 由完全收敛的值迭代算法计算得出作为基准。
+
+\begin{figure}[h!]
+    \centering
+    % 请确保图片文件 truncated_pi_error.png 与 .tex 文件在同一目录下
+    \includegraphics[width=0.9\textwidth]{truncated_pi_error.png}
+    \caption{不同截断深度 $x$ 下截断式策略迭代的误差收敛曲线}
+    \label{fig:truncated_error}
+\end{figure}
+
+\textbf{结果分析与描述：}
+从图 \ref{fig:truncated_error} 的对数坐标轴可以看出参数 $x$ 对收敛速度的显著影响：
+\begin{itemize}
+    \item 当 $\mathbf{x=1}$ (蓝色曲线) 时，算法等价于值迭代。其误差曲线在对数坐标下近似为一条直线，直观地证明了其**线性收敛**的特性，收敛速度最慢。
+    \item 随着 $\mathbf{x}$ 的增大，如 $\mathbf{x=4}$ (橙色曲线) 和 $\mathbf{x=12}$ (绿色曲线)，误差下降的速度明显加快，曲线变得越来越陡峭。这表明算法的收敛率已经变成了**超线性**，性能远超值迭代。
+    \item 当 $\mathbf{x}$ 值足够大时，如 $\mathbf{x=80}$ (红色曲线)，其行为已经非常接近于完全的策略迭代。图中可见，它在最初的几次迭代中就使得误差急剧下降了数个数量级，展现出极快的收敛性能。
+\end{itemize}
+实验结果清晰地验证了截断式策略迭代的核心思想：通过调整参数 $x$，可以在计算成本较低的值迭代和收敛速度极快的策略迭代之间进行灵活的权衡，以适应不同的计算需求。
+
+\end{document}

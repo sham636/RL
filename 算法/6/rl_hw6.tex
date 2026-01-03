@@ -1,0 +1,225 @@
+% --- 模板开头 ---
+\documentclass[12pt,a4paper]{article}
+\usepackage{geometry}
+\geometry{left=2.5cm,right=2.5cm,top=2.0cm,bottom=2.5cm}
+\usepackage[english]{babel}
+\usepackage{amsthm}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{fancyhdr}
+\usepackage{ctex} % 支持中文
+\usepackage{array}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{amssymb}
+\usepackage{wasysym}
+\usepackage{pifont}
+\usepackage{enumitem}
+\usepackage{tasks}
+\usepackage{multicol}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins}
+\usepackage{subcaption} 
+
+% 问题沟通的样式
+\tcbset{
+  questionStyle/.style={
+    colback=green!10!white,
+    colframe=red!50!black,
+    fonttitle=\bfseries,
+    title=问题沟通,
+    halign title=center,
+  }
+}
+% --- 模板结束 ---
+
+\begin{document}
+
+% --- 标题和作者信息 ---
+\title{
+{\heiti《强化学习》第六次作业
+\footnote{
+注意：1、不要漏题(建议完成后，把box变成打勾);~2、按照题目要求完成作业。
+}
+}
+}
+\date{}
+
+\author{
+姓名：\underline{黄翔宇}~~~~~~
+学号：\underline{2501210265}
+}
+\maketitle
+
+% --- 沟通盒子 ---
+\begin{tcolorbox}[questionStyle]
+各位同学：对于所布置的作业有疑问或是需要说明的，或是对于作业批改有任何反馈等，请在该处一一描述。
+\end{tcolorbox}
+
+\section{问题重述与建模}
+本次作业要求在 $5 \times 5$ 的网格世界中，针对给定的随机策略 $\pi(a|s)=0.2$，使用 \textbf{线性函数近似 (Linear Function Approximation)} 的 TD 方法进行策略评估。
+
+\subsection{环境与任务}
+\begin{itemize}
+    \item \textbf{状态空间}: $5 \times 5$ 网格，状态 $s$ 可以映射为二维坐标 $(x, y)$。
+    \item \textbf{奖励函数}: 边界/禁区 $r=-1$，目标 $r=1$，其他 $r=0$。
+    \item \textbf{策略}: 随机策略，在该策略下生成 500 个 episodes，每个 episode 500 步。
+    \item \textbf{目标}: 使用 TD-Linear 算法估计状态值函数 $V_\pi(s) \approx \hat{v}(s, \mathbf{w}) = \mathbf{w}^\top \phi(s)$，并比较多项式基函数和傅立叶基函数的效果。
+\end{itemize}
+
+\section{算法设计与分析}
+
+\subsection{算法设计思想: TD-Linear}
+当状态空间较大或连续时，表格型方法（Tabular methods）不再适用。我们使用参数化的函数来近似价值函数。在本题中，采用线性组合：
+\[
+\hat{v}(s, \mathbf{w}) = \sum_{i=1}^{d} w_i \phi_i(s) = \mathbf{w}^\top \phi(s)
+\]
+其中 $\phi(s)$ 是状态 $s$ 的特征向量，$\mathbf{w}$ 是权重向量。
+
+我们使用 \textbf{Semi-gradient TD(0)} 算法来更新权重。其更新规则利用了自举（bootstrapping）的思想，目标是缩小当前估计值与 TD 目标之间的差距：
+\[
+\mathbf{w}_{t+1} = \mathbf{w}_t + \alpha \left[ R_{t+1} + \gamma \hat{v}(S_{t+1}, \mathbf{w}_t) - \hat{v}(S_t, \mathbf{w}_t) \right] \nabla \hat{v}(S_t, \mathbf{w}_t)
+\]
+对于线性函数，梯度 $\nabla \hat{v}(S_t, \mathbf{w}_t) = \phi(S_t)$，因此更新公式简化为：
+\[
+\mathbf{w}_{t+1} = \mathbf{w}_t + \alpha \delta_t \phi(S_t)
+\]
+其中 $\delta_t = R_{t+1} + \gamma \mathbf{w}_t^\top \phi(S_{t+1}) - \mathbf{w}_t^\top \phi(S_t)$ 为 TD 误差。
+
+\subsection{特征构造}
+为了将离散的网格状态映射到特征空间，首先将状态索引转换为归一化坐标 $(x, y) \in [0, 1]^2$。
+\begin{enumerate}
+    \item \textbf{多项式基 (Polynomial Basis)}: 通过状态变量的幂次及其乘积构造特征。例如，$k=2$ 阶多项式特征为 $[1, x, y, x^2, y^2, xy]^\top$。随着阶数增加，特征维度增加，拟合能力增强。
+    \item \textbf{傅立叶基 (Fourier Basis)}: 使用余弦函数构造特征，形式为 $\cos(\pi \mathbf{c}^\top \mathbf{s})$。傅立叶基通常在处理具有空间周期性或平滑变化的函数时表现优异，且能很好地去相关。
+\end{enumerate}
+
+\subsection{伪码描述}
+\begin{algorithm}[H]
+\caption{Semi-gradient TD(0) for Policy Evaluation}
+\begin{algorithmic}[1]
+    \Require 待评估策略 $\pi$
+    \Require 特征函数 $\phi(\cdot)$，特征维度 $d$
+    \Require 学习率 $\alpha > 0$
+    \State 初始化权重 $\mathbf{w} = \mathbf{0}$ (维度 $d$)
+    \For{each episode}
+        \State 初始化状态 $S$
+        \For{each step of episode}
+            \State 根据策略 $\pi$ 选择动作 $A$
+            \State 执行动作 $A$，观察奖励 $R$ 和下一状态 $S'$
+            \State 计算 TD 误差: $\delta \leftarrow R + \gamma \mathbf{w}^\top \phi(S') - \mathbf{w}^\top \phi(S)$
+            \State 更新权重: $\mathbf{w} \leftarrow \mathbf{w} + \alpha \cdot \delta \cdot \phi(S)$
+            \State $S \leftarrow S'$
+        \EndFor
+    \EndFor
+    \State \Return $\mathbf{w}$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{时间复杂度分析}
+设特征向量的维度为 $d$。
+\begin{itemize}
+    \item \textbf{单步计算}: 计算价值估计 $\mathbf{w}^\top \phi(S)$ 需要 $O(d)$，计算特征向量 $\phi(S)$ 取决于基函数复杂度（通常也是 $O(d)$），权重更新向量加法也是 $O(d)$。因此单步复杂度为 $O(d)$。
+    \item \textbf{总复杂度}: 若训练 $K$ 个 episodes，每个长度为 $T$，则总时间复杂度为 $O(K \cdot T \cdot d)$。相比于表格型方法的 $O(K \cdot T)$，线性近似增加了一个与特征维度成正比的常数，但在处理大规模状态空间时，其泛化能力使其更具优势。
+\end{itemize}
+
+\section{实验结果与分析}
+
+我们分别使用多项式基 ($k=1, 2, 3$) 和傅立叶基 ($q=1, 2, 3$) 进行了实验，并以贝尔曼方程迭代求得的精确值作为 Ground Truth 计算 RMSE。
+
+\subsection{1. 状态值误差 (RMSE) 收敛分析}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{rmse_convergence.png}
+    \caption{不同特征基函数下的 RMSE 收敛曲线}
+    \label{fig:rmse}
+\end{figure}
+
+\textbf{分析}: 
+如图 \ref{fig:rmse} 所示，两种基函数下的 TD 算法均能收敛。
+\begin{itemize}
+    \item \textbf{多项式基}: 随着阶数增加（$R^3 \to R^{10}$），RMSE 稳步下降，拟合精度提高。
+    \item \textbf{傅立叶基}: 收敛速度极快，且高阶傅立叶基 ($q=3, R^{16}$) 达到了极低的误差水平，显著优于同维度的多项式基。这表明傅立叶基更适合捕捉本环境状态值函数的空间结构。
+\end{itemize}
+
+\subsection{2. 3D 状态值可视化}
+为了直观展示拟合效果，我们将学到的状态值函数以 3D 曲面的形式绘制，并与 Ground Truth 进行对比。
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.48\textwidth}
+        \includegraphics[width=\textwidth]{v_ground_truth_3d.png}
+        \caption{Ground Truth (真实值)}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\textwidth}
+        \includegraphics[width=\textwidth]{v_poly_3d.png}
+        \caption{TD-Linear (Poly $R^{10}$)}
+    \end{subfigure}
+    
+    \vspace{1em}
+    
+    \begin{subfigure}[b]{0.48\textwidth}
+        \includegraphics[width=\textwidth]{v_fourier_3d.png}
+        \caption{TD-Linear (Fourier $q=3$)}
+    \end{subfigure}
+    \caption{3D 状态值函数对比}
+    \label{fig:3d_comparison}
+\end{figure}
+
+\textbf{分析}:
+\begin{itemize}
+    \item \textbf{Ground Truth}: 真实值曲面在目标位置（正奖励）隆起，在禁区和边界（负奖励）凹陷，且由于离散网格特性，形状较为陡峭。
+    \item \textbf{多项式近似}: 曲面非常平滑，捕捉到了整体的“高低”趋势，但难以拟合禁区附近的剧烈变化，这体现了多项式函数的全局平滑特性导致的欠拟合。
+    \item \textbf{傅立叶近似}: 相比多项式，傅立叶近似的曲面细节更丰富，更好地还原了 Ground Truth 的形状，尤其是在波峰和波谷的刻画上更为准确。
+\end{itemize}
+\subsection{3. 状态值表格对比}
+根据作业要求，以下分别列出 Ground Truth 以及两种近似方法（Poly $R^{10}$ 和 Fourier $q=3$）计算得到的 $5 \times 5$ 状态值矩阵。
+
+\begin{table}[H]
+    \centering
+    \caption{Ground Truth (真实值 $V_\pi$)}
+    \label{tab:ground_truth}
+    \begin{tabular}{|c|c|c|c|c|}
+        \hline
+        -3.85 & -3.81 & -3.64 & -3.12 & -3.24 \\ \hline
+        -3.79 & -3.85 & -3.80 & -3.11 & -2.92 \\ \hline
+        -3.57 & -3.90 & -3.38 & -3.19 & -2.94 \\ \hline
+        -3.90 & -3.62 & -3.40 & -2.90 & -3.24 \\ \hline
+        -4.46 & -4.16 & -3.39 & -3.36 & -3.45 \\ \hline
+    \end{tabular}
+\end{table}
+
+\begin{table}[H]
+    \centering
+    \caption{TD-Linear 估计值 (多项式特征 Poly $R^{10}$)}
+    \label{tab:poly_val}
+    \begin{tabular}{|c|c|c|c|c|}
+        \hline
+        -3.44 & -3.44 & -3.42 & -3.36 & -3.26 \\ \hline
+        -3.54 & -3.51 & -3.44 & -3.33 & -3.17 \\ \hline
+        -3.69 & -3.61 & -3.48 & -3.31 & -3.08 \\ \hline
+        -3.90 & -3.76 & -3.57 & -3.33 & -3.02 \\ \hline
+        -4.21 & -4.00 & -3.73 & -3.41 & -3.01 \\ \hline
+    \end{tabular}
+\end{table}
+
+\begin{table}[H]
+    \centering
+    \caption{TD-Linear 估计值 (傅立叶特征 Fourier $q=3$)}
+    \label{tab:fourier_val}
+    \begin{tabular}{|c|c|c|c|c|}
+        \hline
+        -3.92 & -3.91 & -3.52 & -3.16 & -3.18 \\ \hline
+        -3.77 & -3.94 & -3.67 & -3.32 & -3.05 \\ \hline
+        -3.61 & -3.84 & -3.36 & -3.07 & -2.91 \\ \hline
+        -3.85 & -3.69 & -3.34 & -2.98 & -3.24 \\ \hline
+        -4.12 & -3.84 & -3.20 & -3.21 & -3.58 \\ \hline
+    \end{tabular}
+\end{table}
+
+\textbf{分析：}
+对比上述三个表格，可以发现 Fourier $q=3$ 的估计值（表 \ref{tab:fourier_val}）与真实值（表 \ref{tab:ground_truth}）在数值上更为接近，尤其是在网格边缘和中心区域的数值分布上，误差明显小于多项式近似（表 \ref{tab:poly_val}）。这进一步验证了傅立叶基在本实验环境下的优越性。
+\end{document}

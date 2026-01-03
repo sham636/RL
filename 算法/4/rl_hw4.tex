@@ -1,0 +1,165 @@
+\documentclass[12pt,a4paper]{article}
+
+% --- 基础设置 ---
+\usepackage{geometry}
+\geometry{left=2.5cm,right=2.5cm,top=2.0cm,bottom=2.5cm}
+\usepackage[english]{babel}
+\usepackage{amsthm}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{fancyhdr}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{array}
+
+% --- 中文支持 ---
+\usepackage[fontset=windows]{ctex} % 适用于 Windows
+
+% --- 代码与算法 ---
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+
+% --- 浮动体与子图 ---
+\usepackage{subcaption}
+\usepackage{float} % 使用 [H] 强制位置
+
+% --- 其他美化包 ---
+\usepackage{tcolorbox}
+\tcbuselibrary{skins}
+\usepackage{enumitem}
+\usepackage{hyperref}
+
+
+% --- 自定义样式 ---
+\tcbset{
+  questionStyle/.style={
+    colback=green!10!white,
+    colframe=red!50!black,
+    fonttitle=\bfseries,
+    title=问题沟通,
+    halign title=center,
+  }
+}
+
+% --- 文档开始 ---
+\begin{document}
+
+\title{
+{\heiti《强化学习》第四次作业
+\footnote{
+注意：1、不要漏题(建议完成后，把box变成打勾);~2、按照题目要求完成作业。
+}
+}
+}
+\date{}
+
+\author{
+姓名：\underline{黄翔宇}~~~~~~
+学号：\underline{2501210265}~~~~~~}
+
+\maketitle
+
+% --- 这是您提供的沟通盒子 ---
+\begin{tcolorbox}[questionStyle]
+各位同学：对于所布置的作业有疑问或是需要说明的，或是对于作业批改有任何反馈等，请在该处一一描述。
+\end{tcolorbox}
+\section{问题}
+本次作业要求使用随机梯度下降 (SGD) 和小批量梯度下降 (MBGD) 方法，对一个在二维平面上均匀分布的随机变量 $X \in \mathbb{R}^2$ 的均值 $E[X]$ 进行估计。该随机变量 $X$ 的分布为以原点为中心、边长为30的正方形区域内的均匀分布。
+
+\subsection{a) 均值期望真值求解}
+随机变量 $X$ 由两个独立的随机变量 $X_1$ 和 $X_2$ 构成，它们均服从区间 $[-15, 15]$ 上的均匀分布，即 $X_1, X_2 \sim U(-15, 15)$。
+根据均匀分布的期望公式 $E[Y] = (a+b)/2$（对于 $Y \sim U(a,b)$），我们可以求得：
+\[
+E[X_1] = \frac{-15 + 15}{2} = 0, \quad E[X_2] = \frac{-15 + 15}{2} = 0
+\]
+因此，随机变量 $X$ 的期望真值为 $E[X] = (0, 0)$。
+
+\subsection{建模为优化问题}
+估计均值 $E[X]$ 的问题可以建模为一个最小化均方误差 (MSE) 的优化问题。目标函数为：
+\[
+J(w) = E\left[ \|X - w\|^2 \right]
+\]
+该目标函数在 $w = E[X]$ 时取得最小值。梯度下降系列算法的目标就是通过迭代更新 $w$ 来最小化 $J(w)$。
+
+\section{算法实现与分析}
+
+\subsection{梯度下降算法设计思想}
+梯度下降的核心思想是沿着目标函数梯度的反方向更新参数 $w$。目标函数的真实梯度为 $\nabla_w J(w) = 2(w - E[X])$。由于无法直接获取 $E[X]$，我们使用样本数据来近似梯度。
+
+\begin{enumerate}
+    \item \textbf{随机梯度下降 (SGD)}: 每次迭代随机抽取**一个**样本 $x_k$，利用 $2(w_k - x_k)$ 近似真实梯度。更新公式：
+    \[ w_{k+1} = w_k - \alpha_k (w_k - x_k) \]
+    
+    \item \textbf{小批量梯度下降 (MBGD)}: 每次迭代随机抽取一个大小为 $m$ 的**小批量**样本集合 $\mathcal{B}_k$，利用批量平均梯度来近似。更新公式：
+    \[ w_{k+1} = w_k - \alpha_k \left( \frac{1}{m}\sum_{x_i \in \mathcal{B}_k} (w_k - x_i) \right) \]
+\end{enumerate}
+
+\subsection{伪码描述 (核心算法)}
+\begin{algorithm}[H]
+\caption{Mini-Batch Gradient Descent (MBGD)}
+\begin{algorithmic}[1]
+    \Require 样本集 Data, 初始权重 $w_1$, 学习率函数 $\alpha(\cdot)$, 批量大小 $m$, 最大迭代次数 $K$
+    \Ensure 估计均值 $w$
+    \State $w \gets w_1$
+    \For{$k = 1$ to $K$}
+        \State 从 Data 中随机采样 $m$ 个样本构成集合 $\mathcal{B}$
+        \State 计算梯度估计: $g \gets \frac{1}{m} \sum_{x \in \mathcal{B}} (w - x)$
+        \State 计算当前学习率: $\eta \gets \alpha(k)$
+        \State 更新权重: $w \gets w - \eta \cdot g$
+    \EndFor
+    \State \Return $w$
+\end{algorithmic}
+\end{algorithm}
+\textit{注：当 $m=1$ 时，上述算法即为 SGD。}
+
+\subsection{时间复杂度分析}
+设数据维度为 $d=2$，批量大小为 $m$。
+\begin{itemize}
+    \item \textbf{单次迭代}: 需要计算 $m$ 个样本的梯度并求和，复杂度为 $O(m \cdot d)$。
+    \item \textbf{整体复杂度}: 若进行 $K$ 次迭代，总时间复杂度为 $O(K \cdot m \cdot d)$。相比于全批量梯度下降（使用所有 $N$ 个样本），MBGD 在单步更新上显著更快（当 $m \ll N$）。
+\end{itemize}
+
+\section{实验结果与分析}
+
+\subsection{c) 随机梯度下降 (SGD) 结果}
+我们测试了三种学习率调度方案：$\alpha_k = 1/k$, $\alpha_k = 0.005$ (常数), 以及调整后的 $\alpha_k = 0.5/k$。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{sgd_results.png}
+    \caption{SGD 在不同学习率下的收敛轨迹与误差变化}
+    \label{fig:sgd}
+\end{figure}
+
+\textbf{结果分析：}
+从图 \ref{fig:sgd} 可以看出：
+\begin{itemize}
+    \item \textbf{收敛性}: 所有轨迹最终都收敛向真值 $(0,0)$。
+    \item \textbf{学习率的影响}:
+        \begin{itemize}
+            \item $\alpha_k = 1/k$ (蓝线): 表现最佳，收敛速度快且最终误差最小，符合 SGD 的理论最佳衰减率。
+            \item $\alpha_k = 0.5/k$ (绿线): 同样稳定收敛，但由于初始步长较小，下降速度略慢于 $1/k$，但这避免了初期可能出现的剧烈震荡。
+            \item $\alpha_k = 0.005$ (橙线): 呈现线性收敛（在对数图上为直线），但在后期由于步长不减小，误差维持在一个固定水平，无法像衰减学习率那样精确收敛到 0。
+        \end{itemize}
+\end{itemize}
+
+\subsection{d) 小批量梯度下降 (MBGD) 结果}
+固定学习率 $\alpha_k = 1/k$，对比了批量大小 $m \in \{1, 10, 50, 100\}$ 的效果。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{mbgd_results.png}
+    \caption{MBGD 在不同批量大小 $m$ 下的收敛轨迹与误差变化}
+    \label{fig:mbgd}
+\end{figure}
+
+\textbf{结果分析：}
+从图 \ref{fig:mbgd} 可以看出：
+\begin{itemize}
+    \item \textbf{轨迹平滑度}: $m=1$ (SGD) 的轨迹最为曲折，充满随机噪声。随着 $m$ 增大，轨迹变得越来越平滑直指圆心，其中 $m=100$ (红线) 几乎是一条直线。
+    \item \textbf{误差下降}: 批量越大，梯度估计越准确，单次更新带来的误差下降越明显。如图所示，$m=100$ 的误差曲线下降极其迅速且平稳，而 $m=1$ 的曲线则伴随剧烈波动。
+    \item \textbf{权衡}: 虽然大批量收敛更稳，但单次计算成本更高。MBGD 提供了一种在计算效率（小 $m$）和收敛稳定性（大 $m$）之间的权衡。
+\end{itemize}
+
+\end{document}

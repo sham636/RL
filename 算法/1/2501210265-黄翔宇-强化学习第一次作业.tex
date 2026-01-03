@@ -1,0 +1,145 @@
+% --- 这是您提供的模板开头 ---
+\documentclass[12pt,a4paper]{article}
+\usepackage{geometry}
+\geometry{left=2.5cm,right=2.5cm,top=2.0cm,bottom=2.5cm}
+\usepackage[english]{babel}
+\usepackage{amsthm}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{fancyhdr}
+\usepackage{ctex}
+\usepackage{array}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{amssymb}
+\usepackage{wasysym}
+\usepackage{pifont}
+\usepackage{enumitem}
+\usepackage{tasks}
+\usepackage{multicol}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins}
+
+% 问题沟通的样式
+\tcbset{
+  questionStyle/.style={
+    colback=green!10!white,
+    colframe=red!50!black,
+    fonttitle=\bfseries,
+    title=问题沟通,
+    halign title=center,
+  }
+}
+% --- 模板开头结束 ---
+
+\begin{document}
+
+% --- 这是您提供的标题和作者信息格式 ---
+\title{
+{\heiti《强化学习》第一次作业
+\footnote{
+注意：1、不要漏题(建议完成后，把box变成打勾);~2、按照题目要求完成作业。
+}
+}
+}
+\date{}
+
+\author{
+姓名：\underline{黄翔宇}~~~~~~
+学号：\underline{2501210265}~~~~~~}
+
+\maketitle
+
+% --- 这是您提供的沟通盒子 ---
+
+\section{贝尔曼方程求解算法}
+
+\subsection{解析式求解方法 (Closed-form Solution)}
+
+\subsubsection{算法设计思想}
+解析式求解方法本质上利用对方程式进行变化得到，其中的未知量在于使用给定策略的期望，通过对方程进行变形：
+\begin{align*}
+    \mathbf{v}_{\pi} &= \mathbf{r}_{\pi} + \gamma \mathbf{P}_{\pi} \mathbf{v}_{\pi} \\
+    (\mathbf{I} - \gamma \mathbf{P}_{\pi}) \mathbf{v}_{\pi} &= \mathbf{r}_{\pi} \\
+    \mathbf{v}_{\pi} &= (\mathbf{I} - \gamma \mathbf{P}_{\pi})^{-1} \mathbf{r}_{\pi}
+\end{align*}
+
+\subsubsection{伪码描述}
+\begin{algorithm}[H]
+\caption{Policy Evaluation via Closed-form Solution}
+\begin{algorithmic}[1]
+    \Require 状态空间大小 $N$, 策略 $\pi$, 环境模型 ($R, P$), 折扣因子 $\gamma$
+    \Ensure 状态值函数向量 $\mathbf{v}_{\pi}$
+    \State 构建奖励向量 $\mathbf{r}_{\pi}$ 和转移矩阵 $\mathbf{P}_{\pi}$
+    \State $\mathbf{I} \gets$ 创建 $N \times N$ 单位矩阵
+    \State $\mathbf{A} \gets \mathbf{I} - \gamma \mathbf{P}_{\pi}$
+    \State $\mathbf{v}_{\pi} \gets \text{inverse}(\mathbf{A}) \cdot \mathbf{r}_{\pi}$
+    \State \Return $\mathbf{v}_{\pi}$
+\end{algorithmic}
+\end{algorithm}
+
+\subsubsection{时间复杂度分析}
+设状态空间的大小为 $N$。该算法的总时间复杂度由矩阵求逆主导，为 $\mathbf{O(N^3)}$。
+
+\subsection{迭代式求解方法 (Iterative Solution)}
+
+\subsubsection{算法设计思想}
+迭代式求解方法，是一种基于动态规划的近似求解方法。它从一个任意的初始状态值函数 $\mathbf{v}_0$ 开始，利用贝尔曼期望方程作为更新规则 $
+\mathbf{v}_{k+1} = \mathbf{r}_{\pi} + \gamma \mathbf{P}_{\pi} \mathbf{v}_k$ 不断迭代直至收敛。算法设置一个小的阈值 $\theta$ 作为收敛判据，当连续两次迭代的值向量之间的最大差值小于 $\theta$ 时，迭代停止。
+
+\subsubsection{伪码描述}
+\begin{algorithm}[H]
+\caption{Policy Evaluation via Iterative Solution}
+\begin{algorithmic}[1]
+    \Require 策略 $\pi$, 环境模型 ($R, P, \gamma$), 收敛阈值 $\theta > 0$
+    \Ensure 状态值函数向量 $\mathbf{v}$
+    \State 初始化 $\mathbf{v}(s) = 0$ for all $s \in \mathcal{S}$
+    \Loop
+        \State $\Delta \gets 0$
+        \State $\mathbf{v_{old}} \gets \mathbf{v}$
+        \State $\mathbf{v} \gets \mathbf{r}_{\pi} + \gamma \mathbf{P}_{\pi} \mathbf{v_{old}}$
+        \State $\Delta \gets \max(|\mathbf{v} - \mathbf{v_{old}}|)$
+        \If{$\Delta < \theta$} \textbf{break} \EndIf
+    \EndLoop
+    \State \Return $\mathbf{v}$
+\end{algorithmic}
+\end{algorithm}
+
+\subsubsection{时间复杂度分析}
+设状态空间的大小为 $N$，收敛所需的总迭代次数为 $K$。该算法的总时间复杂度为 $\mathbf{O(K \cdot N^2)}$。
+
+\section{实验结果}
+\subsection{策略 1 结果}
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\textwidth]{policy_1_results.png}
+    \caption{策略 1 的策略图及其对应的状态值函数}
+\end{figure}
+
+\subsection{策略 2 结果}
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\textwidth]{policy_2_results.png}
+    \caption{策略 2 的策略图及其对应的状态值函数}
+\end{figure}
+
+\clearpage % 换页，避免图片排版拥挤
+
+\subsection{策略 3 结果}
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\textwidth]{policy_3_results.png}
+    \caption{策略 3 的策略图及其对应的状态值函数}
+\end{figure}
+
+\subsection{策略 4 (随机策略) 结果}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{policy_4_results.png}
+    \caption{策略 4 的策略图及其对应的状态值函数}
+\end{figure}
+
+\end{document}

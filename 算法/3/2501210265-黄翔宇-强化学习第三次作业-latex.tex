@@ -1,0 +1,280 @@
+\documentclass[12pt,a4paper]{article}
+
+% --- 基础设置 ---
+\usepackage{geometry}
+\geometry{left=2.5cm,right=2.5cm,top=2.0cm,bottom=2.5cm}
+\usepackage[english]{babel}
+\usepackage{amsthm}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{fancyhdr}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{array}
+
+% --- 中文支持 ---
+\usepackage[fontset=windows]{ctex} % 适用于 Windows
+
+% --- 代码与算法 ---
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+
+% --- 浮动体与子图 ---
+\usepackage{subcaption}
+\usepackage{float} % 使用 [H] 强制位置
+
+% --- 其他美化包 ---
+\usepackage{tcolorbox}
+\tcbuselibrary{skins}
+\usepackage{enumitem}
+\usepackage{hyperref}
+
+
+% --- 自定义样式 ---
+\tcbset{
+  questionStyle/.style={
+    colback=green!10!white,
+    colframe=red!50!black,
+    fonttitle=\bfseries,
+    title=问题沟通,
+    halign title=center,
+  }
+}
+
+% --- 文档开始 ---
+\begin{document}
+
+\title{
+{\heiti《强化学习》第三次作业
+\footnote{
+注意：1、不要漏题(建议完成后，把box变成打勾);~2、按照题目要求完成作业。
+}
+}
+}
+\date{}
+
+\author{
+姓名：\underline{黄翔宇}~~~~~~
+学号：\underline{2501210265}~~~~~~}
+
+\maketitle
+
+% --- 这是您提供的沟通盒子 ---
+\begin{tcolorbox}[questionStyle]
+各位同学：对于所布置的作业有疑问或是需要说明的，或是对于作业批改有任何反馈等，请在该处一一描述。
+\end{tcolorbox}
+
+\section{问题描述}
+本次作业要求使用程序语言实现并分析蒙特卡洛 (MC) $\varepsilon$-贪心策略算法。作业分为两部分：第一部分要求在特定环境下可视化不同探索率 ($\varepsilon = 1, \varepsilon = 0.5$) 和不同步长下的“状态-动作对”访问情况；第二部分要求在另一个 $5 \times 5$ 的网格世界中完整实现 MC $\varepsilon$-贪心控制算法，求解不同 $\varepsilon$ 值下的最优策略和状态值，并分析其最优性与探索性。
+
+\section{算法实现与分析}
+\subsection{MC \texorpdfstring{$\varepsilon$}{epsilon}-贪心策略算法}
+\subsubsection{算法设计思想}
+蒙特卡洛 (MC) 方法是一类无模型的强化学习算法，它直接从完整的经验回合中学习价值函数和策略。其核心思想是通过对大量回合的返回值进行平均，来估计状态-动作价值函数 $Q(s,a)$。本实验采用“首次访问型 MC”(First-Visit MC)，并结合 $\varepsilon$-贪心策略以平衡探索与利用。
+
+\subsubsection{伪码描述}
+\begin{algorithm}[H]
+\caption{On-Policy First-Visit MC Control for \texorpdfstring{$\varepsilon$}{epsilon}-soft policies}
+\begin{algorithmic}[1]
+    \State \textbf{Initialize:} $Q(s,a)$, $N(s,a) \leftarrow 0$ for all $s, a$
+    \Loop { (for each episode)}
+        \State Generate an episode using $\varepsilon$-greedy policy w.r.t. Q
+        \State $G \leftarrow 0$
+        \For{$t = T-1, T-2, \dots, 0$}
+            \State $G \leftarrow \gamma G + R_{t+1}$
+            \If{$(S_t, A_t)$ not in $S_0, A_0, \dots, S_{t-1}, A_{t-1}$}
+                \State $N(S_t, A_t) \leftarrow N(S_t, A_t) + 1$
+                \State $Q(S_t, A_t) \leftarrow Q(S_t, A_t) + \frac{1}{N(S_t, A_t)}(G - Q(S_t, A_t))$
+            \EndIf
+        \EndFor
+    \EndLoop
+\end{algorithmic}
+\end{algorithm}
+
+\subsubsection{时间复杂度分析}
+设总共要运行 $E$ 个 episodes，每个 episode 的平均长度为 $L$。算法的总时间复杂度为 $\mathbf{O(E \cdot L)}$。
+
+\section{实验结果与分析}
+\subsection{Part 1: “状态-动作对”访问情况分析}
+
+\subsubsection{\texorpdfstring{$\varepsilon=1.0$}{epsilon=1.0} (纯探索) 的情况}
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}{0.49\textwidth}
+        \includegraphics[width=\linewidth]{part1_e10_steps100.png}
+        \caption{(a) 100步}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}{0.49\textwidth}
+        \includegraphics[width=\linewidth]{part1_e10_steps1000.png}
+        \caption{(b) 1000步}
+    \end{subfigure}
+    
+    \vspace{1em}
+    
+    \begin{subfigure}{0.49\textwidth}
+        \includegraphics[width=\linewidth]{part1_e10_steps10000.png}
+        \caption{(c) 10000步}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}{0.49\textwidth}
+        \includegraphics[width=\linewidth]{part1_e10_1000000_steps_sa_pairs.png}
+        \caption{(d) 100万步}
+    \end{subfigure}
+    \caption{$\varepsilon=1.0$ 时的探索过程可视化。}
+\end{figure}
+\textbf{分析}：当 $\varepsilon=1.0$ 时，Agent 执行纯粹的随机游走。路径图 (a, b, c) 显示，随着步数增加，路径几乎覆盖了所有可达格子。状态-动作对访问数量图 (d) 表明，Agent 能极快地发现环境中所有可能的 (s, a) 对，曲线迅速增长并达到平台期，体现了最高的探索效率。
+
+\subsubsection{\texorpdfstring{$\varepsilon=0.5$}{epsilon=0.5} (探索与利用结合) 的情况}
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}{0.49\textwidth}
+        \includegraphics[width=\linewidth]{part1_e05_steps100.png}
+        \caption{(a) 100步}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}{0.49\textwidth}
+        \includegraphics[width=\linewidth]{part1_e05_steps1000.png}
+        \caption{(b) 1000步}
+    \end{subfigure}
+    
+    \vspace{1em} 
+    
+    \begin{subfigure}{0.49\textwidth}
+        \includegraphics[width=\linewidth]{part1_e05_steps10000.png}
+        \caption{(c) 10000步}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}{0.49\textwidth}
+        \includegraphics[width=\linewidth]{part1_e05_1000000_steps_sa_pairs.png}
+        \caption{(d) 100万步}
+    \end{subfigure}
+    \caption{$\varepsilon=0.5$ 时的探索过程可视化。}
+\end{figure}
+\textbf{分析}：当 $\varepsilon=0.5$ 时，Agent 的动作一半是随机的，一半是固定的贪心选择。路径图 (a, b, c) 因此在随机中带有了明显的方向性。状态-动作对访问数量图 (d) 显示，由于“利用”行为的存在，Agent 探索新 (s, a) 对的速度显著慢于 $\varepsilon=1.0$ 的情况，曲线增长较为平缓。
+
+\newpage
+\subsection{Part 2: 最优性与探索性分析}
+
+\subsubsection{结果: \texorpdfstring{$\varepsilon=0$}{epsilon=0} (纯利用)}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{part2_e0_final_policy.png}
+    \caption{\texorpdfstring{$\varepsilon=0$}{epsilon=0} 时的最优策略与状态值}
+\end{figure}
+\begin{center}
+\textbf{V-table (\texorpdfstring{$\varepsilon=0$}{epsilon=0})} \\ \vspace{2mm} \ttfamily
+\begin{tabular}{|r|r|r|r|r|} \hline
+ -1.00 &  -1.00 &  -1.00 &  -1.00 &  -1.00 \\
+ -9.00 &  -9.00 &  -9.00 &  -9.00 &  -9.00 \\
+ -8.10 & -18.10 & -18.10 &  -8.10 &  -8.10 \\
+ -7.29 & -16.29 & -26.29 &  -7.29 &  -7.29 \\
+ -6.56 & -24.66 &   1.00 & -16.56 &  -6.56 \\ \hline
+\end{tabular}
+\end{center}
+\begin{center}
+\textbf{Policy \texorpdfstring{$\pi$ ($\varepsilon=0$)}{pi (epsilon=0)}} \\ \vspace{2mm} \ttfamily
+\begin{tabular}{|c|c|c|c|c|} \hline
+  ↑ & ↑ & ↑ & ↑ & ↑ \\
+  ↑ & ↑ & ↑ & ↑ & ↑ \\
+  ↑ & ↑ & ↑ & ↑ & ↑ \\
+  ↑ & ↑ & ↑ & ↑ & ↑ \\
+  ↑ & ↑ & ↑ & ↑ & ↑ \\ \hline
+\end{tabular}
+\end{center}
+\textbf{分析}：纯利用策略由于完全不进行探索，学习结果极差。策略显示所有状态下的动作都是“向上”，无法找到通往目标的路径。
+
+\subsubsection{结果: \texorpdfstring{$\varepsilon=0.1$}{epsilon=0.1} (少量探索)}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{part2_e01_final_policy.png}
+    \caption{\texorpdfstring{$\varepsilon=0.1$}{epsilon=0.1} 时的最优策略与状态值}
+\end{figure}
+\begin{center}
+\textbf{V-table (\texorpdfstring{$\varepsilon=0.1$}{epsilon=0.1})} \\ \vspace{2mm} \ttfamily
+\begin{tabular}{|r|r|r|r|r|} \hline
+ -0.16 &  -0.33 &  -0.28 &  -0.14 &  -0.14 \\
+ -0.38 &  -0.36 &  -0.26 &  -0.25 &  -0.28 \\
+ -0.61 &  -0.53 &   1.00 &  -0.48 &  -0.31 \\
+ -0.58 &   1.00 &   1.00 &   1.00 &  -0.59 \\
+ -0.69 &   0.86 &   1.00 &   0.68 &   0.35 \\ \hline
+\end{tabular}
+\end{center}
+\begin{center}
+\textbf{Policy \texorpdfstring{$\pi$ ($\varepsilon=0.1$)}{pi (epsilon=0.1)}} \\ \vspace{2mm} \ttfamily
+\begin{tabular}{|c|c|c|c|c|} \hline
+  · & ← & → & → & ← \\
+  ↑ & ↑ & → & ↑ & ↑ \\
+  ↑ & ← & ↓ & ↑ & ↑ \\
+  ↑ & → & · & ← & ↑ \\
+  ↑ & → & ↑ & ← & ← \\ \hline
+\end{tabular}
+\end{center}
+\textbf{分析}：引入10\%的探索后，算法成功学习到了一个有效的策略，能够朝着目标区域移动。
+
+\newpage
+\subsubsection{结果: \texorpdfstring{$\varepsilon=0.2$}{epsilon=0.2}}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{part2_e02_final_policy.png}
+    \caption{\texorpdfstring{$\varepsilon=0.2$}{epsilon=0.2} 时的最优策略与状态值}
+\end{figure}
+\begin{center}
+\textbf{V-table (\texorpdfstring{$\varepsilon=0.2$}{epsilon=0.2})} \\ \vspace{2mm} \ttfamily
+\begin{tabular}{|r|r|r|r|r|} \hline
+ -1.04 &  -1.03 &  -0.65 &  -0.67 &  -0.63 \\
+ -1.03 &  -1.01 &  -0.54 &  -0.56 &  -0.61 \\
+ -1.73 &  -1.68 &   1.00 &  -0.79 &  -0.60 \\
+ -1.69 &   1.00 &   1.00 &   1.00 &  -0.18 \\
+ -1.90 &   0.76 &   1.00 &   0.41 &  -0.09 \\ \hline
+\end{tabular}
+\end{center}
+\begin{center}
+\textbf{Policy \texorpdfstring{$\pi$ ($\varepsilon=0.2$)}{pi (epsilon=0.2)}} \\ \vspace{2mm} \ttfamily
+\begin{tabular}{|c|c|c|c|c|} \hline
+  → & → & → & → & ↓ \\
+  ↑ & ← & → & ↑ & ↓ \\
+  ↑ & ← & ↓ & → & ↓ \\
+  ↑ & → & · & ← & ↓ \\
+  ↑ & → & ↑ & ← & ← \\ \hline
+\end{tabular}
+\end{center}
+\textbf{分析}：探索率增加到20\%时，学到的贪心策略依然是有效的，但状态值V普遍下降。
+
+\subsubsection{结果: \texorpdfstring{$\varepsilon=0.5$}{epsilon=0.5} (大量探索)}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{part2_e05_final_policy.png}
+    \caption{\texorpdfstring{$\varepsilon=0.5$}{epsilon=0.5} 时的最优策略与状态值}
+\end{figure}
+\begin{center}
+\textbf{V-table (\texorpdfstring{$\varepsilon=0.5$}{epsilon=0.5})} \\ \vspace{2mm} \ttfamily
+\begin{tabular}{|r|r|r|r|r|} \hline
+ -4.31 &  -3.96 &  -2.57 &  -2.74 &  -2.87 \\
+ -4.00 &  -4.12 &  -3.32 &  -3.11 &  -3.13 \\
+ -5.81 &  -5.51 &   1.00 &  -3.17 &  -3.15 \\
+ -5.75 &   1.00 &   1.00 &   1.00 &  -2.18 \\
+ -6.11 &  -0.05 &   1.00 &  -0.92 &  -2.09 \\ \hline
+\end{tabular}
+\end{center}
+\begin{center}
+\textbf{Policy \texorpdfstring{$\pi$ ($\varepsilon=0.5$)}{pi (epsilon=0.5)}} \\ \vspace{2mm} \ttfamily
+\begin{tabular}{|c|c|c|c|c|} \hline
+  → & → & → & → & ↓ \\
+  ↑ & ← & ↑ & → & ↓ \\
+  ↑ & ← & ↓ & → & ↓ \\
+  ↑ & → & · & ← & ↓ \\
+  ↑ & → & ↑ & ← & ← \\ \hline
+\end{tabular}
+\end{center}
+\textbf{分析}：在50\%的高探索率下，算法学习到的贪心策略依然基本正确，但状态值V变得非常低。
+
+\subsection{结论}
+\begin{enumerate}
+    \item \textbf{探索的必要性}：$\varepsilon=0$ 的实验结果表明，没有探索的贪心算法无法收敛到最优解。
+    \item \textbf{探索与利用的权衡}：$\varepsilon=0.1$ 在探索和利用之间取得了良好平衡。随着 $\varepsilon$ 增大，虽然仍能保证找到最优的贪心策略，但评估的状态值会因为过多的探索行为而显著降低。
+    \item \textbf{MC方法的有效性}：实验证明，对于无模型的、回合制的环境，蒙特卡洛方法是一种简单而有效的学习范式。
+\end{enumerate}
+
+\end{document}

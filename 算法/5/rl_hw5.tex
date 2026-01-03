@@ -1,0 +1,160 @@
+% --- 模板开头 ---
+\documentclass[12pt,a4paper]{article}
+\usepackage{geometry}
+\geometry{left=2.5cm,right=2.5cm,top=2.0cm,bottom=2.5cm}
+\usepackage[english]{babel}
+\usepackage{amsthm}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{fancyhdr}
+\usepackage{ctex} % 支持中文
+\usepackage{array}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{amssymb}
+\usepackage{wasysym}
+\usepackage{pifont}
+\usepackage{enumitem}
+\usepackage{tasks}
+\usepackage{multicol}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins}
+\usepackage{subcaption} 
+
+% 问题沟通的样式
+\tcbset{
+  questionStyle/.style={
+    colback=green!10!white,
+    colframe=red!50!black,
+    fonttitle=\bfseries,
+    title=问题沟通,
+    halign title=center,
+  }
+}
+% --- 模板结束 ---
+
+\begin{document}
+
+% --- 标题和作者信息 ---
+\title{
+{\heiti《强化学习》第五次作业
+\footnote{
+注意：1、不要漏题(建议完成后，把box变成打勾);~2、按照题目要求完成作业。
+}
+}
+}
+\date{}
+
+\author{
+姓名：\underline{黄翔宇}~~~~~~
+学号：\underline{2501210265}~~~~~~}
+
+\maketitle
+
+% --- 沟通盒子 ---
+\begin{tcolorbox}[questionStyle]
+各位同学：对于所布置的作业有疑问或是需要说明的，或是对于作业批改有任何反馈等，请在该处一一描述。
+\end{tcolorbox}
+
+\section{问题重述与建模}
+本次作业要求在 $5 \times 5$ 的网格世界中，使用 \textbf{Q-learning} 算法（Off-policy 时序差分学习）寻找最优策略。
+
+\subsection{环境设置}
+\begin{itemize}
+    \item \textbf{状态空间}: $5 \times 5$ 网格。
+    \item \textbf{奖励函数}: 边界/禁区 $r=-1$，目标 $r=1$，其他 $r=0$。
+    \item \textbf{参数}: 折扣率 $\gamma=0.9$，学习率 $\alpha=0.1$。
+    \item \textbf{行为策略}: $\epsilon$-greedy 策略，分别测试 $\epsilon=1, 0.5, 0.1$。
+    \item \textbf{目标}: 生成长度为 $10^5$ 的 episode，绘制轨迹图并分析状态值误差收敛情况。
+\end{itemize}
+
+\section{算法实现与分析}
+
+\subsection{Q-Learning 算法设计思想}
+Q-Learning 是一种 Off-policy 的时序差分（TD）控制算法。其核心思想是直接学习动作价值函数 $Q(s, a)$，以逼近最优动作价值函数 $Q^*(s, a)$。更新规则为：
+\[ Q(S_t, A_t) \leftarrow Q(S_t, A_t) + \alpha \left[ R_{t+1} + \gamma \max_{a} Q(S_{t+1}, a) - Q(S_t, A_t) \right] \]
+
+\subsection{伪码描述}
+\begin{algorithm}[H]
+\caption{Q-Learning}
+\begin{algorithmic}[1]
+    \Require $\alpha, \epsilon$
+    \State Init $Q(s, a)$
+    \For{each episode}
+        \State Init $S$
+        \For{each step}
+            \State Choose $A$ from $S$ using $\epsilon$-greedy policy derived from $Q$
+            \State Take action $A$, observe $R, S'$
+            \State $Q(S, A) \leftarrow Q(S, A) + \alpha \left[ R + \gamma \max_{a'} Q(S', a') - Q(S, A) \right]$
+            \State $S \leftarrow S'$
+        \EndFor
+    \EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\section{实验结果与分析}
+
+我们分别使用 $\epsilon=1.0, 0.5, 0.1$ 生成了长度为 $10^5$ 的 episode，并计算了每一步估计的状态值与 Ground Truth 之间的平均绝对误差。
+
+\subsection{情形 1: $\epsilon = 1.0$ (纯随机探索)}
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.45\textwidth}
+        \includegraphics[width=\textwidth]{trajectory_eps_1.0.png}
+        \caption{前100步轨迹}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.45\textwidth}
+        \includegraphics[width=\textwidth]{error_eps_1.0.png}
+        \caption{误差收敛曲线}
+    \end{subfigure}
+    \caption{$\epsilon=1.0$ 实验结果}
+\end{figure}
+\textbf{分析}: 纯随机游走，收敛较慢。
+
+\subsection{情形 2: $\epsilon = 0.5$ (高探索)}
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.45\textwidth}
+        \includegraphics[width=\textwidth]{trajectory_eps_0.5.png}
+        \caption{前100步轨迹}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.45\textwidth}
+        \includegraphics[width=\textwidth]{error_eps_0.5.png}
+        \caption{误差收敛曲线}
+    \end{subfigure}
+    \caption{$\epsilon=0.5$ 实验结果}
+\end{figure}
+\textbf{分析}: 探索与利用平衡，误差下降快于 $\epsilon=1.0$。
+
+\subsection{情形 3: $\epsilon = 0.1$ (低探索)}
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.45\textwidth}
+        \includegraphics[width=\textwidth]{trajectory_eps_0.1.png}
+        \caption{前100步轨迹}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.45\textwidth}
+        \includegraphics[width=\textwidth]{error_eps_0.1.png}
+        \caption{误差收敛曲线}
+    \end{subfigure}
+    \caption{$\epsilon=0.1$ 实验结果}
+\end{figure}
+\textbf{分析}: 智能体迅速利用学到的知识，轨迹清晰指向目标，误差收敛最快且最低。
+
+\subsection{Ground Truth (正确答案)}
+下图展示了通过动态规划（值迭代）计算出的最优状态值 $V^*$ 和最优策略 $\pi^*$，作为计算误差的基准（对应作业要求图3）。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{ground_truth.png}
+    \caption{Ground Truth: 最优状态值与最优策略可视化}
+    \label{fig:ground_truth}
+\end{figure}
+
+\end{document}
